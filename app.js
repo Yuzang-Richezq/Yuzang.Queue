@@ -220,19 +220,26 @@
     return h;
   }
 
-  function formView() {
+    function formView() {
     var f = state.form, ed = !!f.id;
+    var photos = ed ? albumPhotosFor(f.name) : [];
     var h = '<form class="panel" id="char-form"><h2>' + (ed ? "แก้ไขรายการ" : "เพิ่มรายการ") + "</h2>" +
       '<fieldset class="kinds"><legend>ประเภท</legend>' + ["char", "prop"].map(function (k) {
         return '<label><input type="radio" name="f-kind" value="' + k + '"' + (f.kind === k ? " checked" : "") + "> " + KIND[k] + "</label>";
       }).join("") + "</fieldset>" +
       '<label for="f-name">ชื่อ<input type="text" id="f-name" maxlength="60" required value="' + esc(f.name) + '"></label>' +
-      '<label for="f-img">รูปโปรไฟล์' + (ed && (f.imageUrl || f.imageId) ? " (เลือกไฟล์ใหม่เพื่อเปลี่ยน)" : "") + '<input type="file" id="f-img" accept="image/png,image/jpeg,image/webp,image/gif"></label>';
-    h += '<div class="row"><button class="btn primary" type="submit"' + (state.saving ? " disabled" : "") + ">" + (state.saving ? "กำลังบันทึก…" : "บันทึก") + '</button><button class="btn" type="button" data-act="cancel-form">ยกเลิก</button>';
+      '<label for="f-img">รูปโปรไฟล์ (รูปหลักที่โชว์หน้าแรก)' + (ed && (f.imageUrl || f.imageId) ? " — เลือกไฟล์ใหม่เพื่อเปลี่ยน" : "") + '<input type="file" id="f-img" accept="image/png,image/jpeg,image/webp,image/gif"></label>' +
+      '<label for="f-album">ภาพประกอบรายละเอียดชุด & ราคา (เลือกได้ไม่จำกัดจำนวนรูป, เก็บแยกโฟลเดอร์ตามชื่อใน Drive)<input type="file" id="f-album" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label>';
+    if (ed && photos.length) {
+      h += '<div class="row"><span class="note">มีภาพประกอบในอัลบั้มแล้ว <strong>' + photos.length + ' รูป</strong> (เลือกไฟล์เพิ่มด้านบนได้เรื่อยๆ)</span>' +
+        '<button class="btn" type="button" style="min-height:34px;padding:4px 10px;font-size:13px" data-act="view-album" data-name="' + esc(f.name) + '">ดู / ลบรูปในอัลบั้ม</button></div>';
+    }
+    h += '<div class="row"><button class="btn primary" type="submit"' + (state.saving ? " disabled" : "") + ">" + (state.saving ? (state.saveMsg || "กำลังบันทึก…") : "บันทึก") + '</button><button class="btn" type="button" data-act="cancel-form">ยกเลิก</button>';
     if (ed) h += '<button class="btn danger" type="button" data-act="del-char">ลบรายการนี้</button>';
     h += "</div>" + (f.err ? '<p class="note" style="color:var(--busy-fg)">' + esc(f.err) + "</p>" : "") + "</form>";
     return h;
   }
+
 
   function dimOf() { return new Date(state.y, state.m + 1, 0).getDate(); }
   function blockOf(days, k) {
@@ -486,28 +493,55 @@ function detailView() {
 
   app.addEventListener("submit", function (e) {
     if (e.target.id === "login-form" && !state.modal) { e.preventDefault(); doLogin(); return; }
-    if (e.target.id !== "char-form") return;
+        if (e.target.id !== "char-form") return;
     e.preventDefault(); if (state.saving) return;
     var f = state.form, name = val("f-name").trim();
     if (!name) return;
     var fi = document.getElementById("f-img"), file = fi && fi.files.item(0);
+    var fa = document.getElementById("f-album"), albumFiles = fa ? Array.prototype.slice.call(fa.files) : [];
     var kEl = document.querySelector('input[name="f-kind"]:checked'), kind = kEl ? kEl.value : "char";
-    state.saving = true; f.name = name; f.kind = kind; f.err = ""; render();
+    state.saving = true; state.saveMsg = "กำลังอัปโหลดรูปโปรไฟล์…"; f.name = name; f.kind = kind; f.err = ""; render();
+
     (file
       ? shrink(file, 480, true).then(function (blob) { return uploadToDrive(blob, "image/jpeg", "_รูปโปรไฟล์ร้าน", name + ".jpg", false).then(function (r) { return r.url; }); })
       : Promise.resolve(f.imageUrl))
       .then(function (imageUrl) {
         if (f.id) {
           var c = charById(f.id);
-          if (c) { c.name = name; c.kind = kind; c.imageUrl = imageUrl || null; }
+          if (c) {
+            if (c.name !== name && state.albums[c.name]) {
+              state.albums[name] = state.albums[c.name];
+              delete state.albums[c.name];
+            }
+            c.name = name; c.kind = kind; c.imageUrl = imageUrl || null;
+          }
         } else {
           state.chars.push({ id: "c_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name, kind: kind, imageUrl: imageUrl || null, order: Date.now() });
         }
+        var chain = Promise.resolve();
+        albumFiles.forEach(function (af, idx) {
+          chain = chain.then(function () {
+            state.saveMsg = "กำลังอัปโหลดภาพประกอบ " + (idx + 1) + "/" + albumFiles.length + "…";
+            var btn = document.querySelector('#char-form button[type="submit"]');
+            if (btn) btn.textContent = state.saveMsg;
+            return shrink(af, 1400, false)
+              .then(function (blob) { return uploadToDrive(blob, "image/jpeg", name, af.name.replace(/\.[^.]+$/, "") + ".jpg", false); })
+              .then(function (res) {
+                if (!state.albums[name]) state.albums[name] = [];
+                state.albums[name].push({ id: res.fileId, url: res.url, name: af.name });
+              });
+          });
+        });
+        return chain;
+      })
+      .then(function () {
+        state.saveMsg = "กำลังบันทึกข้อมูล…";
         return persistAllState();
       })
-      .then(function () { state.saving = false; state.form = null; state.tab = kind; render(); })
-      .catch(function (err) { state.saving = false; f.err = "บันทึกไม่สำเร็จ (" + (err && err.message || "error") + ") ลองอีกครั้ง"; render(); });
+      .then(function () { state.saving = false; state.saveMsg = ""; state.form = null; state.tab = kind; render(); })
+      .catch(function (err) { state.saving = false; state.saveMsg = ""; f.err = "บันทึกไม่สำเร็จ (" + (err && err.message || "error") + ") ลองอีกครั้ง"; render(); });
   });
+
   function shrink(file, size, square) {
     return createImageBitmap(file).then(function (bmp) {
       var c = document.createElement("canvas"), sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
