@@ -192,31 +192,10 @@
     return h;
   }
 
-  function settingsView() {
-    var albumKeys = Object.keys(state.albums || {}).filter(function (k) { return (state.albums[k] || []).length > 0; });
-    var h = '<div class="panel"><h2>ตั้งค่าหน้าเว็บ & อัลบั้มภาพประกอบ (Google Drive)</h2>';
+    function settingsView() {
+    var h = '<div class="panel"><h2>ตั้งค่าหน้าเว็บ</h2>';
     h += '<div class="row"><button class="btn" data-act="edit-contact">แก้ไขช่องทางติดต่อร้าน</button></div>';
-    h += '<label for="bg-in">ภาพพื้นหลัง (เว้นว่างเพื่อใช้พื้นหลังลูกโลกอวกาศ)<input type="file" id="bg-in" accept="image/png,image/jpeg,image/webp,image/gif"></label>';
-    if (state.bgUrl) h += '<div class="row"><button class="btn danger" data-act="del-bg">ลบภาพพื้นหลัง</button></div>';
-    h += '<div style="border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px">';
-    h += '<strong>อัปโหลดภาพประกอบรายละเอียดชุด & ราคา (เก็บแยกโฟลเดอร์ใน Google Drive)</strong>';
-    h += '<label for="album-name-in">ชื่อตัวละคร / ชื่อโฟลเดอร์อัลบั้ม (ตั้งให้ตรงกับชื่อตัวละครหน้าร้าน)<input type="text" id="album-name-in" list="char-name-list" maxlength="60" placeholder="พิมพ์ชื่อตัวละคร เช่น Furina, Raiden..." value="' + esc(state.albumNameInput) + '"></label>';
-    h += '<datalist id="char-name-list">' + state.chars.map(function (c) { return '<option value="' + esc(c.name) + '">'; }).join("") + '</datalist>';
-    h += '<label for="album-files-in">เลือกภาพประกอบ (เลือกได้หลายรูปพร้อมกัน)<input type="file" id="album-files-in" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label>';
-    if (albumKeys.length) {
-      h += '<div style="display:grid;gap:6px;margin-top:4px"><span class="note">โฟลเดอร์อัลบั้มที่มีในระบบตอนนี้:</span>';
-      albumKeys.forEach(function (k) {
-        var list = state.albums[k] || [];
-        h += '<div class="row" style="justify-content:space-between;background:var(--bg);padding:6px 10px;border-radius:8px;border:1px solid var(--line)">' +
-          '<span>📁 <strong>' + esc(k) + '</strong> (' + list.length + ' รูป)</span>' +
-          '<div class="row"><button class="btn" type="button" style="min-height:32px;padding:4px 10px;font-size:13px" data-act="view-album" data-name="' + esc(k) + '">ดู/ลบรูป</button>' +
-          '<button class="btn" type="button" style="min-height:32px;padding:4px 10px;font-size:13px" data-act="pick-album-name" data-name="' + esc(k) + '">+ เพิ่มรูป</button></div></div>';
-      });
-      h += '</div>';
-    }
     h += '</div>';
-    h += '<label for="notice-in" style="border-top:1px solid var(--line);padding-top:12px">หมายเหตุแถบด้านบนสุด (เว้นว่างเพื่อซ่อนแถบ)<textarea id="notice-in" maxlength="300" rows="2" style="font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%">' + esc(state.notice) + '</textarea></label><div class="row"><button class="btn primary" data-act="save-notice">บันทึกหมายเหตุ</button></div>';
-    h += '<p class="note" id="set-msg" role="status">' + esc(state.setMsg) + "</p></div>";
     return h;
   }
 
