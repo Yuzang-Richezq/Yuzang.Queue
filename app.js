@@ -111,9 +111,14 @@
   function be(y) { return y + 543; }
   function isCurMonth() { return state.y === now.getFullYear() && state.m === now.getMonth(); }
   function editing() { return canEdit && state.editMode; }
+  function fixDriveImg(u) {
+    if (!u) return null;
+    var m = String(u).match(/\/d\/([a-zA-Z0-9_-]+)/);
+    return m ? "https://google.com" + m[1] + "&sz=w1000" : u;
+  }
   function imgSrcOf(c) {
-    if (c.imageUrl) return c.imageUrl;
-    if (c.imageId) return "https://googleusercontent.com" + c.imageId;
+    if (c.imageUrl) return fixDriveImg(c.imageUrl);
+    if (c.imageId) return "https://google.com" + c.imageId + "&sz=w1000";
     return null;
   }
   function avatar(c) {
@@ -121,6 +126,7 @@
     if (src) return '<div class="avatar"><img src="' + esc(src) + '" alt="" loading="lazy"></div>';
     return '<div class="avatar" aria-hidden="true">' + esc((c.name || "?").trim().charAt(0)) + "</div>";
   }
+
   function todayStatus(cid) { return stat(qdoc(cid, now.getFullYear(), now.getMonth()).days, pad(now.getDate())); }
   function pill(s) { return s ? '<span class="pill ' + ST[s].cls + '">' + ST[s].label + "</span>" : '<span class="pill open">ว่าง ลงคิวได้</span>'; }
   function typing() { var a = document.activeElement; return !!(a && (a.id === "note-in" || a.id === "notice-in" || a.id === "album-name-in")); }
@@ -578,7 +584,7 @@ function detailView() {
     var photos = albumPhotosFor(name);
     var h = '<p class="note" style="margin:0">อัลบั้ม: <strong>' + esc(name) + '</strong></p>';
     if (state.zoomImg) {
-      h += '<div style="display:grid;gap:8px"><img src="' + esc(state.zoomImg) + '" alt="" style="width:100%;border-radius:10px;border:1px solid var(--accent)"><button class="btn" data-m-act="unzoom">← กลับไปดูรูปทั้งหมด</button></div>';
+      h += '<div style="display:grid;gap:8px"><img src="' + esc(fixDriveImg(state.zoomImg)) + '" alt="" style="width:100%;border-radius:10px;border:1px solid var(--accent)"><button class="btn" data-m-act="unzoom">← กลับไปดูรูปทั้งหมด</button></div>';
       return h;
     }
     if (!photos.length) {
@@ -586,8 +592,9 @@ function detailView() {
     } else {
       h += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">';
       photos.forEach(function (p, i) {
+        var purl = fixDriveImg(p.url);
         h += '<div style="display:grid;gap:6px;background:var(--bg);padding:6px;border-radius:10px;border:1px solid var(--line)">' +
-          '<img src="' + esc(p.url) + '" alt="" loading="lazy" data-m-act="zoom" data-url="' + esc(p.url) + '" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;cursor:zoom-in">' +
+          '<img src="' + esc(purl) + '" alt="" loading="lazy" data-m-act="zoom" data-url="' + esc(p.url) + '" style="width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;cursor:zoom-in">' +
           '<button class="btn" style="min-height:32px;padding:4px 8px;font-size:12px" data-m-act="zoom" data-url="' + esc(p.url) + '">ขยายดูรูป</button>' +
           (canEdit ? '<button class="btn danger" style="min-height:32px;padding:4px 8px;font-size:12px" data-m-act="rm-photo" data-i="' + i + '">ลบรูปนี้</button>' : "") +
           '</div>';
