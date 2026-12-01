@@ -113,9 +113,14 @@
   function editing() { return canEdit && state.editMode; }
   function fixDriveImg(u) {
     if (!u) return null;
-    var m = String(u).match(/\/d\/([a-zA-Z0-9_-]+)/);
-    return m ? "https://google.com" + m[1] + "&sz=w1000" : u;
+    var s = String(u);
+    if (s.indexOf("/d/") !== -1) {
+      var id = s.split("/d/").pop().split("/").shift().split("?").shift();
+      return "https://google.com" + id + "&sz=w1000";
+    }
+    return s;
   }
+
   function imgSrcOf(c) {
     if (c.imageUrl) return fixDriveImg(c.imageUrl);
     if (c.imageId) return "https://google.com" + c.imageId + "&sz=w1000";
