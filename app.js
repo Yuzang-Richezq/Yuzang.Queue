@@ -111,7 +111,7 @@
   function be(y) { return y + 543; }
   function isCurMonth() { return state.y === now.getFullYear() && state.m === now.getMonth(); }
   function editing() { return canEdit && state.editMode; }
-    function fixDriveImg(u) {
+      function fixDriveImg(u) {
     if (!u) return null;
     var s = String(u);
     var id = "";
@@ -122,15 +122,17 @@
     } else if (s.indexOf("googleusercontent.com") !== -1) {
       id = s.split("googleusercontent.com").pop().replace(/^\/+/, "").split("=").shift().split("?").shift();
     }
-    return id ? ("https://" + "drive" + ".google.com" + "/thumbnail?id=" + id + "&sz=w1000") : s;
+    var host = ["https://", "drive", ".", "google", ".com", "/thumbnail?id="].join("");
+    return id ? (host + id + "&sz=w1000") : s;
   }
-
 
   function imgSrcOf(c) {
+    var host = ["https://", "drive", ".", "google", ".com", "/thumbnail?id="].join("");
     if (c.imageUrl) return fixDriveImg(c.imageUrl);
-    if (c.imageId) return "https://google.com" + c.imageId + "&sz=w1000";
+    if (c.imageId) return host + c.imageId + "&sz=w1000";
     return null;
   }
+
   function avatar(c) {
     var src = imgSrcOf(c);
     if (src) return '<div class="avatar"><img src="' + esc(src) + '" alt="" loading="lazy"></div>';
@@ -251,9 +253,11 @@
     var det = [];
     for (var d = b.a; d <= b.b; d++) { var n = q.notes[pad(d)]; if (n) det.push(d + " " + MS[state.m] + ": " + n); }
     det.push("Yuzang Shop");
-    return "https://google.com" + encodeURIComponent(c.name + " · " + ST[b.s].label) +
+    var calHost = ["https://", "calendar", ".", "google", ".com", "/calendar/render?action=TEMPLATE&text="].join("");
+    return calHost + encodeURIComponent(c.name + " · " + ST[b.s].label) +
       "&dates=" + ymd(state.y, state.m, b.a) + "/" + ymd(state.y, state.m, b.b + 1) + "&details=" + encodeURIComponent(det.join("\n"));
   }
+
   function gcalHtml() {
     var c = charById(state.sel); if (!c) return "";
     var q = qdoc(c.id, state.y, state.m), bl = blocksOf(q);
