@@ -22,8 +22,7 @@
     open: '<svg viewBox="0 0 24 24" width="10" height="10" aria-hidden="true"><path fill="currentColor" d="M12 1.5l2.6 7.4 7.9.3-6.2 4.8 2.2 7.6L12 17l-6.5 4.6 2.2-7.6L1.5 9.2l7.9-.3z"/></svg>'
   };
 
-  var app = document.getElementById("app"), bgEl = document.getElementById("bgimg"), playerEl = document.getElementById("player");
-  if (playerEl) playerEl.hidden = true;
+    var app = document.getElementById("app"), bgEl = document.getElementById("bgimg"), playerEl = document.getElementById("player");
   var noticeEl = document.getElementById("notice"), dockEl = document.getElementById("dock"), modalEl = document.getElementById("modal");
 
   var ADMIN = document.body.getAttribute("data-admin") === "1" || /admin\.html$/i.test(location.pathname);
@@ -37,10 +36,11 @@
   var state = {
     chars: [], queue: {}, albums: {}, loaded: false, timedOut: false, sel: null, y: now.getFullYear(), m: now.getMonth(),
     editMode: false, brush: "busy", form: null, saving: false, saveMsg: "", pick: null, tab: "char",
-    bgUrl: null, setMsg: "", busy: false, notice: "", contact: { links: [] }, user: null,
+    bgUrl: null, music: null, setMsg: "", busy: false, notice: "", contact: { links: [] }, user: null,
     albumNameInput: "", zoomImg: null,
     modal: null, mEdit: null, mMsg: "", lg: { err: "", busy: false, changing: false }
   };
+
   var dirty = {};
   var painting = false, touchedDoc = null;
 
@@ -64,17 +64,18 @@
   }
 
 
-  function persistAllState() {
+    function persistAllState() {
     return gasPost({
       action: "saveState",
       state: {
         chars: state.chars,
         queue: state.queue,
         albums: state.albums,
-        settings: { notice: state.notice, bg: state.bgUrl, contact: state.contact }
+        settings: { notice: state.notice, bg: state.bgUrl, music: state.music, contact: state.contact }
       }
     });
   }
+
 
   function blobToBase64(blob) {
     return new Promise(function (resolve, reject) {
@@ -210,12 +211,20 @@
     return h;
   }
 
-    function settingsView() {
+      function settingsView() {
     var h = '<div class="panel"><h2>ตั้งค่าหน้าเว็บ</h2>';
     h += '<div class="row"><button class="btn" data-act="edit-contact">แก้ไขช่องทางติดต่อร้าน</button></div>';
-    h += '</div>';
+    h += '<div style="border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px">';
+    h += '<label for="music-in">เพลงประกอบ (ไฟล์ mp3, m4a, ogg ไม่เกิน 6 MB)<input type="file" id="music-in" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg"></label>';
+    if (state.music && state.music.url) {
+      h += '<p class="note">เพลงตอนนี้: <strong>' + esc(state.music.name || "เพลงประกอบร้าน") + '</strong></p>';
+      h += '<div class="row"><button class="btn danger" type="button" data-act="del-music">ลบเพลง</button></div>';
+    }
+    h += '<p class="note" id="set-msg" role="status">' + esc(state.setMsg) + '</p>';
+    h += '</div></div>';
     return h;
   }
+
 
     function formView() {
     var f = state.form, ed = !!f.id;
@@ -583,6 +592,80 @@ function detailView() {
   function renderNotice() {
     var t = (state.notice || "").trim(); noticeEl.hidden = !t;
     noticeEl.innerHTML = t ? '<span class="nt">หมายเหตุ</span><span>' + esc(t) + "</span>" : "";
+  }
+  
+    var audioEl = null, musicPlaying = false;
+  function fixDriveAudio(u) {
+    if (!u) return null;
+    var s = String(u);
+    var id = "";
+    if (s.indexOf("id=") !== -1) id = s.split("id=").pop().split("&").shift();
+    else if (s.indexOf("/d/") !== -1) id = s.split("/d/").pop().split("/").shift().split("=").shift().split("?").shift();
+    var host = ["https://", "drive", ".", "google", ".com", "/uc?export=download&id="].join("");
+    return id ? (host + id) : s;
+  }
+  function renderPlayer(status) {
+    if (!playerEl) return;
+    var has = !!(state.music && state.music.url);
+    playerEl.hidden = !has;
+    document.body.classList.toggle("has-music", has);
+    if (!has) { playerEl.innerHTML = ""; return; }
+    var cls = "disc" + (status === "loading" ? " loading" : status === "err" ? " err" : musicPlaying ? " on" : "");
+    var glyph = status === "loading" ? "…" : status === "err" ? "!" : musicPlaying ? "❚❚" : "▶";
+    playerEl.innerHTML = '<button class="' + cls + '" type="button" data-p-act="toggle" aria-label="' + (musicPlaying ? "หยุดเพลงประกอบ" : "เล่นเพลงประกอบ") + '">' +
+      '<span class="vinyl"></span><span class="glyph">' + glyph + '</span></button>';
+  }
+  function syncMusic() {
+    var url = state.music && fixDriveAudio(state.music.url);
+    if (!url) {
+      if (audioEl) { try { audioEl.pause(); audioEl.src = ""; } catch (e) {} audioEl = null; }
+      musicPlaying = false; renderPlayer(); return;
+    }
+    if (!audioEl || audioEl.dataset.src !== url) {
+      if (audioEl) { try { audioEl.pause(); } catch (e) {} }
+      audioEl = new Audio(url);
+      audioEl.loop = true;
+      audioEl.dataset.src = url;
+      audioEl.addEventListener("playing", function () { musicPlaying = true; renderPlayer(); });
+      audioEl.addEventListener("pause", function () { musicPlaying = false; renderPlayer(); });
+      audioEl.addEventListener("waiting", function () { renderPlayer("loading"); });
+      audioEl.addEventListener("error", function () { musicPlaying = false; renderPlayer("err"); });
+    }
+    renderPlayer();
+  }
+  if (playerEl) {
+    playerEl.addEventListener("click", function (e) {
+      if (!e.target.closest("[data-p-act=toggle]") || !audioEl) return;
+      if (musicPlaying) { audioEl.pause(); }
+      else { renderPlayer("loading"); audioEl.play().catch(function () { musicPlaying = false; renderPlayer("err"); }); }
+    });
+  }
+  function uploadMusic(file, inputEl) {
+    if (file.size > 6 * 1024 * 1024) {
+      setMsgLine("⚠️ ไฟล์เพลงใหญ่เกิน 6 MB กรุณาเลือกไฟล์ที่เล็กกว่านี้ครับ");
+      inputEl.value = ""; return;
+    }
+    state.busy = true; setMsgLine("กำลังอัปโหลดเพลงขึ้น Google Drive…");
+    var cleanName = file.name.replace(/\.[^.]+$/, "");
+    uploadToDrive(file, file.type || "audio/mpeg", "_เพลงประกอบร้าน", "", file.name, false)
+      .then(function (r) {
+        state.music = { id: r.fileId, url: r.url, name: cleanName };
+        return persistAllState();
+      })
+      .then(function () {
+        state.busy = false; inputEl.value = "";
+        syncMusic(); setMsgLine("อัปโหลดเพลงประกอบแล้ว ✓"); render();
+      })
+      .catch(function (err) {
+        state.busy = false; inputEl.value = "";
+        setMsgLine("อัปโหลดเพลงไม่สำเร็จ (" + (err && err.message || "error") + ")");
+      });
+  }
+  function removeMusic() {
+    state.busy = true; state.music = null;
+    persistAllState()
+      .then(function () { state.busy = false; syncMusic(); setMsgLine("ลบเพลงประกอบแล้ว ✓"); render(); })
+      .catch(function () { state.busy = false; setMsgLine("ลบเพลงไม่สำเร็จ"); });
   }
 
   var MODALS = { contact: "คอนแทคร้าน", login: "หลังบ้าน", album: "รายละเอียดชุด & ราคา" };
