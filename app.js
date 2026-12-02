@@ -111,15 +111,20 @@
   function be(y) { return y + 543; }
   function isCurMonth() { return state.y === now.getFullYear() && state.m === now.getMonth(); }
   function editing() { return canEdit && state.editMode; }
-  function fixDriveImg(u) {
+    function fixDriveImg(u) {
     if (!u) return null;
     var s = String(u);
-    if (s.indexOf("/d/") !== -1) {
-      var id = s.split("/d/").pop().split("/").shift().split("?").shift();
-      return "https://google.com" + id + "&sz=w1000";
+    var id = "";
+    if (s.indexOf("id=") !== -1) {
+      id = s.split("id=").pop().split("&").shift();
+    } else if (s.indexOf("/d/") !== -1) {
+      id = s.split("/d/").pop().split("/").shift().split("=").shift().split("?").shift();
+    } else if (s.indexOf("googleusercontent.com") !== -1) {
+      id = s.split("googleusercontent.com").pop().replace(/^\/+/, "").split("=").shift().split("?").shift();
     }
-    return s;
+    return id ? "https://google.com" + id + "&sz=w1000" : s;
   }
+
 
   function imgSrcOf(c) {
     if (c.imageUrl) return fixDriveImg(c.imageUrl);
