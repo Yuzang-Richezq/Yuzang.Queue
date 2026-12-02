@@ -122,7 +122,7 @@
     } else if (s.indexOf("googleusercontent.com") !== -1) {
       id = s.split("googleusercontent.com").pop().replace(/^\/+/, "").split("=").shift().split("?").shift();
     }
-    return id ? "https://google.com" + id + "&sz=w1000" : s;
+    return id ? ("https://" + "drive" + ".google.com" + "/thumbnail?id=" + id + "&sz=w1000") : s;
   }
 
 
