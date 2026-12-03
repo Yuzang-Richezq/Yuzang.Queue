@@ -90,18 +90,20 @@
     });
   }
 
-  function uploadToDrive(blob, mime, folderName, fileName, addToAlbum) {
+  function uploadToDrive(blob, mime, folderName, subFolder, fileName, addToAlbum) {
     return blobToBase64(blob).then(function (b64) {
       return gasPost({
         action: "uploadImage",
         base64: b64,
         mimeType: mime || "image/jpeg",
         folderName: folderName,
+        subFolder: subFolder || "",
         fileName: fileName || ("img_" + Date.now() + ".jpg"),
         addToAlbum: !!addToAlbum
       });
     });
   }
+
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
   function stat(days, k) { var v = days[k]; return v && v !== "free" && ST[v] ? v : null; }
@@ -640,27 +642,34 @@ function detailView() {
       else { renderPlayer("loading"); audioEl.play().catch(function () { musicPlaying = false; renderPlayer("err"); }); }
     });
   }
-  function uploadMusic(file, inputEl) {
+    function uploadMusic(file, inputEl) {
     if (file.size > 6 * 1024 * 1024) {
       setMsgLine("⚠️ ไฟล์เพลงใหญ่เกิน 6 MB กรุณาเลือกไฟล์ที่เล็กกว่านี้ครับ");
       inputEl.value = ""; return;
     }
-    state.busy = true; setMsgLine("กำลังอัปโหลดเพลงขึ้น Google Drive…");
+    state.busy = true;
+    setMsgLine("กำลังอัปโหลดเพลงขึ้น Google Drive…");
     var cleanName = file.name.replace(/\.[^.]+$/, "");
+    // ส่งพารามิเตอร์ครบ 6 ช่อง: (blob, mime, folderName, subFolder, fileName, addToAlbum)
     uploadToDrive(file, file.type || "audio/mpeg", "_เพลงประกอบร้าน", "", file.name, false)
       .then(function (r) {
         state.music = { id: r.fileId, url: r.url, name: cleanName };
         return persistAllState();
       })
       .then(function () {
-        state.busy = false; inputEl.value = "";
-        syncMusic(); setMsgLine("อัปโหลดเพลงประกอบแล้ว ✓"); render();
+        state.busy = false;
+        if (inputEl) inputEl.value = "";
+        syncMusic();
+        setMsgLine("อัปโหลดเพลงประกอบแล้ว ✓");
+        render();
       })
       .catch(function (err) {
-        state.busy = false; inputEl.value = "";
+        state.busy = false;
+        if (inputEl) inputEl.value = "";
         setMsgLine("อัปโหลดเพลงไม่สำเร็จ (" + (err && err.message || "error") + ")");
       });
   }
+
   function removeMusic() {
     state.busy = true; state.music = null;
     persistAllState()
