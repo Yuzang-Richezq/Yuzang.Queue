@@ -213,19 +213,24 @@
     return h;
   }
 
-      function settingsView() {
+   function settingsView() {
+    var hasMusic = !!(state.music && (state.music.id || state.music.url));
     var h = '<div class="panel"><h2>ตั้งค่าหน้าเว็บ</h2>';
     h += '<div class="row"><button class="btn" data-act="edit-contact">แก้ไขช่องทางติดต่อร้าน</button></div>';
     h += '<div style="border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px">';
-    h += '<label for="music-in">เพลงประกอบ (ไฟล์ mp3, m4a, ogg ไม่เกิน 6 MB)<input type="file" id="music-in" accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,.mp3,.m4a,.ogg"></label>';
-    if (state.music && state.music.url) {
+    h += '<label for="music-in">เพลงประกอบ (ไฟล์ mp3, m4a, ogg ไม่เกิน 15 MB)<input type="file" id="music-in" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.ogg"></label>';
+    if (hasMusic) {
       h += '<p class="note">เพลงตอนนี้: <strong>' + esc(state.music.name || "เพลงประกอบร้าน") + '</strong></p>';
       h += '<div class="row"><button class="btn danger" type="button" data-act="del-music">ลบเพลง</button></div>';
     }
+    h += '</div>';
+    h += '<label for="notice-in" style="border-top:1px solid var(--line);padding-top:12px">หมายเหตุแถบด้านบนสุด (เว้นว่างเพื่อซ่อนแถบ)<textarea id="notice-in" maxlength="300" rows="2" style="font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%">' + esc(state.notice) + '</textarea></label>';
+    h += '<div class="row"><button class="btn primary" type="button" data-act="save-notice">บันทึกหมายเหตุ</button></div>';
     h += '<p class="note" id="set-msg" role="status">' + esc(state.setMsg) + '</p>';
-    h += '</div></div>';
+    h += '</div>';
     return h;
   }
+
 
 
     function formView() {
