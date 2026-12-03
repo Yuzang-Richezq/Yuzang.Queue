@@ -388,6 +388,7 @@ function detailView() {
     else if (a === "del-char") deleteChar();
     else if (a === "save-note") saveNote();
     else if (a === "del-bg") removeBg();
+    else if (a === "del-music") removeMusic();
     else if (a === "save-notice") saveNotice();
     else if (a === "edit-contact") { openModal("contact"); state.mEdit = { links: state.contact.links.map(function (l) { return { label: l.label, value: l.value }; }) }; renderModal(); }
     else if (a === "open-login") { state.lg = { err: "", busy: false, changing: false }; openModal("login"); }
@@ -459,9 +460,10 @@ function detailView() {
   app.addEventListener("change", function (e) {
     var t = e.target;
     if (t.id === "note-in") saveNote();
-    else if (t.id === "bg-in" && t.files[0]) uploadBg(t.files[0]);
-    else if (t.id === "album-files-in" && t.files.length) uploadAlbumPhotos(t.files, t);
+    else if (t.id === "bg-in" && t.files.item(0)) uploadBg(t.files.item(0));
+    else if (t.id === "music-in" && t.files.item(0)) uploadMusic(t.files.item(0), t);
   });
+
 
   function uploadAlbumPhotos(fileList, inputEl) {
     var folderName = (val("album-name-in") || state.albumNameInput || "").trim();
@@ -643,14 +645,15 @@ function detailView() {
     });
   }
     function uploadMusic(file, inputEl) {
-    if (file.size > 6 * 1024 * 1024) {
-      setMsgLine("⚠️ ไฟล์เพลงใหญ่เกิน 6 MB กรุณาเลือกไฟล์ที่เล็กกว่านี้ครับ");
-      inputEl.value = ""; return;
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      alert("ไฟล์เพลงใหญ่เกิน 15 MB กรุณาเลือกไฟล์ที่เล็กกว่านี้ครับ");
+      if (inputEl) inputEl.value = "";
+      return;
     }
     state.busy = true;
-    setMsgLine("กำลังอัปโหลดเพลงขึ้น Google Drive…");
+    setMsgLine("⏳ กำลังอัปโหลดเพลง \"" + file.name + "\" ขึ้น Google Drive กรุณารอสักครู่…");
     var cleanName = file.name.replace(/\.[^.]+$/, "");
-    // ส่งพารามิเตอร์ครบ 6 ช่อง: (blob, mime, folderName, subFolder, fileName, addToAlbum)
     uploadToDrive(file, file.type || "audio/mpeg", "_เพลงประกอบร้าน", "", file.name, false)
       .then(function (r) {
         state.music = { id: r.fileId, url: r.url, name: cleanName };
@@ -660,15 +663,17 @@ function detailView() {
         state.busy = false;
         if (inputEl) inputEl.value = "";
         syncMusic();
-        setMsgLine("อัปโหลดเพลงประกอบแล้ว ✓");
+        setMsgLine("อัปโหลดเพลง \"" + cleanName + "\" เรียบร้อยแล้ว ✓");
         render();
       })
       .catch(function (err) {
         state.busy = false;
         if (inputEl) inputEl.value = "";
-        setMsgLine("อัปโหลดเพลงไม่สำเร็จ (" + (err && err.message || "error") + ")");
+        alert("อัปโหลดเพลงไม่สำเร็จ: " + (err && err.message ? err.message : "กรุณาลองใหม่"));
+        setMsgLine("อัปโหลดเพลงไม่สำเร็จ");
       });
   }
+
 
   function removeMusic() {
     state.busy = true; state.music = null;
