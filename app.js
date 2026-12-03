@@ -598,7 +598,7 @@ function detailView() {
     noticeEl.innerHTML = t ? '<span class="nt">หมายเหตุ</span><span>' + esc(t) + "</span>" : "";
   }
   
-      var audioEl = null, musicPlaying = false, loadedAudioId = null;
+  var audioEl = null, musicPlaying = false, loadedAudioId = null, autoPlayPending = false;
   function renderPlayer(status) {
     if (!playerEl) return;
     var has = !!(state.music && (state.music.id || state.music.url));
@@ -635,24 +635,34 @@ function detailView() {
         if (!j.ok || !j.base64) throw new Error("audio_load_err");
         var bin = atob(j.base64), len = bin.length, bytes = new Uint8Array(len);
         for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
-        var blobUrl = URL.createObjectURL(new Blob([bytes], { type: j.mime || "audio/mpeg" }));
+        // ไม่ระบุ type ตายตัว เพื่อให้เบราว์เซอร์ถอดรหัสไฟล์จาก Y2Mate/MP3/M4A เองอัตโนมัติ
+        var blobUrl = URL.createObjectURL(new Blob([bytes]));
         audioEl = new Audio(blobUrl);
         audioEl.loop = true;
         audioEl.addEventListener("playing", function () { musicPlaying = true; renderPlayer(); });
         audioEl.addEventListener("pause", function () { musicPlaying = false; renderPlayer(); });
         audioEl.addEventListener("error", function () { musicPlaying = false; renderPlayer("err"); });
         renderPlayer();
+        if (autoPlayPending) {
+          autoPlayPending = false;
+          audioEl.play().catch(function () { musicPlaying = false; renderPlayer(); });
+        }
       })
       .catch(function () { loadedAudioId = null; musicPlaying = false; renderPlayer("err"); });
   }
-
   if (playerEl) {
     playerEl.addEventListener("click", function (e) {
-      if (!e.target.closest("[data-p-act=toggle]") || !audioEl) return;
+      if (!e.target.closest("[data-p-act=toggle]")) return;
+      if (!audioEl) {
+        autoPlayPending = true;
+        renderPlayer("loading");
+        return;
+      }
       if (musicPlaying) { audioEl.pause(); }
-      else { renderPlayer("loading"); audioEl.play().catch(function () { musicPlaying = false; renderPlayer("err"); }); }
+      else { audioEl.play().catch(function () { musicPlaying = false; renderPlayer("err"); }); }
     });
   }
+
     function uploadMusic(file, inputEl) {
     if (!file) return;
     if (file.size > 15 * 1024 * 1024) {
