@@ -598,19 +598,10 @@ function detailView() {
     noticeEl.innerHTML = t ? '<span class="nt">หมายเหตุ</span><span>' + esc(t) + "</span>" : "";
   }
   
-    var audioEl = null, musicPlaying = false;
-  function fixDriveAudio(u) {
-    if (!u) return null;
-    var s = String(u);
-    var id = "";
-    if (s.indexOf("id=") !== -1) id = s.split("id=").pop().split("&").shift();
-    else if (s.indexOf("/d/") !== -1) id = s.split("/d/").pop().split("/").shift().split("=").shift().split("?").shift();
-    var host = ["https://", "drive", ".", "google", ".com", "/uc?export=download&id="].join("");
-    return id ? (host + id) : s;
-  }
+      var audioEl = null, musicPlaying = false, loadedAudioId = null;
   function renderPlayer(status) {
     if (!playerEl) return;
-    var has = !!(state.music && state.music.url);
+    var has = !!(state.music && (state.music.id || state.music.url));
     playerEl.hidden = !has;
     document.body.classList.toggle("has-music", has);
     if (!has) { playerEl.innerHTML = ""; return; }
@@ -619,24 +610,42 @@ function detailView() {
     playerEl.innerHTML = '<button class="' + cls + '" type="button" data-p-act="toggle" aria-label="' + (musicPlaying ? "หยุดเพลงประกอบ" : "เล่นเพลงประกอบ") + '">' +
       '<span class="vinyl"></span><span class="glyph">' + glyph + '</span></button>';
   }
-  function syncMusic() {
-    var url = state.music && fixDriveAudio(state.music.url);
-    if (!url) {
-      if (audioEl) { try { audioEl.pause(); audioEl.src = ""; } catch (e) {} audioEl = null; }
-      musicPlaying = false; renderPlayer(); return;
-    }
-    if (!audioEl || audioEl.dataset.src !== url) {
-      if (audioEl) { try { audioEl.pause(); } catch (e) {} }
-      audioEl = new Audio(url);
-      audioEl.loop = true;
-      audioEl.dataset.src = url;
-      audioEl.addEventListener("playing", function () { musicPlaying = true; renderPlayer(); });
-      audioEl.addEventListener("pause", function () { musicPlaying = false; renderPlayer(); });
-      audioEl.addEventListener("waiting", function () { renderPlayer("loading"); });
-      audioEl.addEventListener("error", function () { musicPlaying = false; renderPlayer("err"); });
-    }
-    renderPlayer();
+  function getAudioId() {
+    if (!state.music) return null;
+    if (state.music.id) return state.music.id;
+    var s = String(state.music.url || "");
+    if (s.indexOf("id=") !== -1) return s.split("id=").pop().split("&").shift();
+    if (s.indexOf("/d/") !== -1) return s.split("/d/").pop().split("/").shift().split("=").shift().split("?").shift();
+    return null;
   }
+  function syncMusic() {
+    var aid = getAudioId();
+    if (!aid) {
+      if (audioEl) { try { audioEl.pause(); audioEl.src = ""; } catch (e) {} audioEl = null; }
+      loadedAudioId = null; musicPlaying = false; renderPlayer(); return;
+    }
+    if (loadedAudioId === aid && audioEl) { renderPlayer(); return; }
+    loadedAudioId = aid;
+    if (audioEl) { try { audioEl.pause(); } catch (e) {} audioEl = null; }
+    musicPlaying = false;
+    renderPlayer("loading");
+    fetch(GAS_URL + "?audioId=" + encodeURIComponent(aid), { redirect: "follow" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.ok || !j.base64) throw new Error("audio_load_err");
+        var bin = atob(j.base64), len = bin.length, bytes = new Uint8Array(len);
+        for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+        var blobUrl = URL.createObjectURL(new Blob([bytes], { type: j.mime || "audio/mpeg" }));
+        audioEl = new Audio(blobUrl);
+        audioEl.loop = true;
+        audioEl.addEventListener("playing", function () { musicPlaying = true; renderPlayer(); });
+        audioEl.addEventListener("pause", function () { musicPlaying = false; renderPlayer(); });
+        audioEl.addEventListener("error", function () { musicPlaying = false; renderPlayer("err"); });
+        renderPlayer();
+      })
+      .catch(function () { loadedAudioId = null; musicPlaying = false; renderPlayer("err"); });
+  }
+
   if (playerEl) {
     playerEl.addEventListener("click", function (e) {
       if (!e.target.closest("[data-p-act=toggle]") || !audioEl) return;
@@ -865,9 +874,11 @@ function detailView() {
     Object.keys(dirty).forEach(function (k) { if (!(k in q) && state.queue[k]) q[k] = state.queue[k]; });
     state.queue = q;
     state.albums = st.albums && typeof st.albums === "object" ? st.albums : {};
+
     var s = st.settings || {};
     state.notice = s.notice || "";
     state.bgUrl = s.bg || null;
+    state.music = s.music || null;
     state.contact = { links: (s.contact && s.contact.links) || [] };
 
     var savedAuth = getSavedAuth();
@@ -877,7 +888,8 @@ function detailView() {
       canEdit = false; state.user = null; state.editMode = false;
     }
     state.loaded = true; state.timedOut = false;
-    renderNotice(); applyBg();
+    renderNotice(); applyBg(); syncMusic();
+
     if (state.modal === "contact" && !state.mEdit) renderModal();
     if (canRender()) render();
   }
